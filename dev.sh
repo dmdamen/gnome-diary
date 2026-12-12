@@ -8,6 +8,8 @@
 #   ./dev.sh quick [args] cargo test without coverage, for fast red/green loops
 #   ./dev.sh run          start the app on this Wayland session
 #                         (throwaway home in ~/.cache/gnome-diary-dev/home)
+#   ./dev.sh run-local    build in the container, run the app natively on this machine
+#                         (your real diary data)
 #   ./dev.sh screenshots  render the main pages to target/screenshots/*.png (--dark)
 #   ./dev.sh cargo ...    any cargo command inside the container
 #   ./dev.sh shell        interactive shell in the container
@@ -68,6 +70,13 @@ case ${1:-} in
   shell)
     in_container -it -- bash
     ;;
+  run-local)
+    # Built in the container (Fedora 45 like this machine), run natively on the
+    # host: real GPU, session bus, keyring and your own settings and data.
+    shift
+    in_container -- cargo build --release -p diary
+    exec target/release/diary "$@"
+    ;;
   run)
     home=$HOME/.cache/gnome-diary-dev/home
     mkdir -p "$home"
@@ -104,7 +113,7 @@ case ${1:-} in
     flatpak install --user -y build/diary.flatpak
     ;;
   *)
-    sed -n '2,17p' "$0"
+    sed -n '2,18p' "$0"
     exit 1
     ;;
 esac
