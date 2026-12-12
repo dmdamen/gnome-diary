@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.dmdamen.Diary</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>GPL-3.0-or-later</project_license>
+  <project_license>GPL-2.0-only</project_license>
   <name>Diary</name>
   <summary>Write your diary, encrypted and in sync</summary>
   <description>
