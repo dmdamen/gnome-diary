@@ -85,6 +85,7 @@ Everything runs in podman; nothing needs to be installed on your machine.
 ./dev.sh run           # run the app on your desktop (throwaway home folder)
 ./dev.sh screenshots   # render the main pages to target/screenshots/ (README images are in docs/)
 ./dev.sh install       # build and install natively in ~/.local
+./dev.sh uninstall     # remove it from ~/.local again (your diary is kept)
 ```
 
 The code has three layers:

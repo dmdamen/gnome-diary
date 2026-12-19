@@ -14,6 +14,7 @@
 #   ./dev.sh cargo ...    any cargo command inside the container
 #   ./dev.sh shell        interactive shell in the container
 #   ./dev.sh install      build and install natively in ~/.local (touches the host)
+#   ./dev.sh uninstall    remove what install put in ~/.local (keeps your diary)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -93,10 +94,18 @@ case ${1:-} in
     install -Dm644 data/icons/$APP_ID.svg "$HOME/.local/share/icons/hicolor/scalable/apps/$APP_ID.svg"
     # GNOME Shell only rescans icon folders whose timestamp changed.
     touch "$HOME/.local/share/icons/hicolor" "$HOME/.local/share/icons/hicolor/scalable/apps"
+    update-desktop-database "$HOME/.local/share/applications"
     echo "Installed ~/.local/bin/diary (find \"Diary\" in the app grid)"
     ;;
+  uninstall)
+    rm -f "$HOME/.local/bin/diary" "$HOME/.local/share/applications/$APP_ID.desktop" \
+      "$HOME/.local/share/icons/hicolor/scalable/apps/$APP_ID.svg"
+    touch -c "$HOME/.local/share/icons/hicolor" "$HOME/.local/share/icons/hicolor/scalable/apps"
+    update-desktop-database "$HOME/.local/share/applications"
+    echo "Removed Diary from ~/.local (your diary and settings are kept)"
+    ;;
   *)
-    sed -n '2,16p' "$0"
+    sed -n '2,17p' "$0"
     exit 1
     ;;
 esac
