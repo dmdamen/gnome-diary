@@ -98,3 +98,7 @@ The code has three layers:
 
 New behaviour is written test-first. The coverage report is in
 `target/llvm-cov/html/index.html`.
+
+## License
+
+GPL-2.0-only. See [LICENSE](LICENSE).
