@@ -81,6 +81,8 @@ Everything runs in podman; nothing needs to be installed on your machine.
 
 ```sh
 ./dev.sh test          # fmt, clippy, all tests, and the ≥95% line-coverage gate
+./dev.sh mutants       # mutation testing (cargo-mutants); --diff for changes since HEAD
+./dev.sh check         # test + mutants --diff: run before every commit
 ./dev.sh quick [args]  # cargo test without coverage (fast red/green loop)
 ./dev.sh run           # run the app on your desktop (throwaway home folder)
 ./dev.sh screenshots   # render the main pages to target/screenshots/ (README images are in docs/)
