@@ -1,6 +1,5 @@
 //! The app's own settings (not the diary): where the diary lives and the
-//! text size. Kept in a small `key=value` file in the user's config folder,
-//! which inside Flatpak is private to the app.
+//! text size. Kept in a small `key=value` file in the user's config folder.
 
 use std::fs;
 use std::io;

@@ -13,9 +13,7 @@
 #   ./dev.sh screenshots  render the main pages to target/screenshots/*.png (--dark)
 #   ./dev.sh cargo ...    any cargo command inside the container
 #   ./dev.sh shell        interactive shell in the container
-#   ./dev.sh flatpak      build build/diary.flatpak
 #   ./dev.sh install      build and install natively in ~/.local (touches the host)
-#   ./dev.sh install-flatpak  install build/diary.flatpak for this user (touches the host)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -85,18 +83,6 @@ case ${1:-} in
       -e XDG_RUNTIME_DIR=/tmp/xdg -e WAYLAND_DISPLAY="$WAYLAND_DISPLAY" -e GDK_BACKEND=wayland \
       -e GSETTINGS_BACKEND=keyfile -- cargo run -p diary
     ;;
-  flatpak)
-    mkdir -p build
-    in_container -- bash -euc 'rm -rf vendor && cargo vendor --locked -q vendor >/dev/null'
-    podman run --rm --privileged -v "$PWD":/src:z -v gnome-diary-flatpak:/root/.local/share/flatpak -w /src \
-      registry.fedoraproject.org/fedora:45 bash -euc "
-        dnf -y -q install flatpak flatpak-builder >/dev/null
-        flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-        flatpak-builder --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse \
-          --repo=build/repo build/app build-aux/$APP_ID.json
-        flatpak build-bundle build/repo build/diary.flatpak $APP_ID"
-    ls -l build/diary.flatpak
-    ;;
   install)
     # A native build: the container is Fedora 45 like this machine, so the
     # binary uses the GTK and libadwaita that are already installed here.
@@ -109,11 +95,8 @@ case ${1:-} in
     touch "$HOME/.local/share/icons/hicolor" "$HOME/.local/share/icons/hicolor/scalable/apps"
     echo "Installed ~/.local/bin/diary (find \"Diary\" in the app grid)"
     ;;
-  install-flatpak)
-    flatpak install --user -y build/diary.flatpak
-    ;;
   *)
-    sed -n '2,18p' "$0"
+    sed -n '2,16p' "$0"
     exit 1
     ;;
 esac
