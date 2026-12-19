@@ -21,30 +21,17 @@ pub struct Entry {
 impl Entry {
     /// A new, empty entry made at `now`.
     pub fn new(now: DateTime<FixedOffset>) -> Self {
-        Self {
-            created: now,
-            modified: now,
-            body: String::new(),
-        }
+        Self { created: now, modified: now, body: String::new() }
     }
 
     /// Reads an entry. Text without a valid header (for example a file
     /// written by another tool) becomes the body, dated `fallback`.
     pub fn parse(text: &str, fallback: DateTime<FixedOffset>) -> Self {
-        parse_header(text).unwrap_or_else(|| Self {
-            created: fallback,
-            modified: fallback,
-            body: text.to_owned(),
-        })
+        parse_header(text).unwrap_or_else(|| Self { created: fallback, modified: fallback, body: text.to_owned() })
     }
 
     pub fn render(&self) -> String {
-        format!(
-            "created: {}\nmodified: {}\n\n{}",
-            self.created.to_rfc3339(),
-            self.modified.to_rfc3339(),
-            self.body
-        )
+        format!("created: {}\nmodified: {}\n\n{}", self.created.to_rfc3339(), self.modified.to_rfc3339(), self.body)
     }
 
     /// Replaces the body. `modified` moves to `now` only when the text
@@ -72,11 +59,7 @@ fn parse_header(text: &str) -> Option<Entry> {
     if !blank.trim_end_matches(['\r', '\n']).is_empty() {
         return None;
     }
-    Some(Entry {
-        created,
-        modified,
-        body: lines.collect(),
-    })
+    Some(Entry { created, modified, body: lines.collect() })
 }
 
 #[cfg(test)]
@@ -117,8 +100,7 @@ mod tests {
 
     #[test]
     fn parse_accepts_crlf_line_endings_in_header() {
-        let text =
-            "created: 2026-11-10T20:55:03+01:00\r\nmodified: 2026-11-10T21:00:00+01:00\r\n\r\nbody";
+        let text = "created: 2026-11-10T20:55:03+01:00\r\nmodified: 2026-11-10T21:00:00+01:00\r\n\r\nbody";
         let e = Entry::parse(text, t("2000-01-01T00:00:00Z"));
         assert_eq!(e.modified, t("2026-11-10T21:00:00+01:00"));
         assert_eq!(e.body, "body");

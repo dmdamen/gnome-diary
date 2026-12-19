@@ -22,10 +22,7 @@ struct Env {
 
 impl Env {
     fn new() -> Self {
-        Env {
-            dir: tempfile::tempdir().unwrap(),
-            clock: Rc::new(ManualClock::new(NOW)),
-        }
+        Env { dir: tempfile::tempdir().unwrap(), clock: Rc::new(ManualClock::new(NOW)) }
     }
     fn config_file(&self) -> std::path::PathBuf {
         self.dir.path().join("config/settings")
@@ -34,12 +31,7 @@ impl Env {
         self.dir.path().join("Sync/Diary")
     }
     fn context(&self) -> Context {
-        Context {
-            config_file: self.config_file(),
-            device: "laptop".into(),
-            kdf: KdfCost(2),
-            clock: self.clock.clone(),
-        }
+        Context { config_file: self.config_file(), device: "laptop".into(), kdf: KdfCost(2), clock: self.clock.clone() }
     }
     fn window(&self) -> DiaryWindow {
         let w = DiaryWindow::new(self.context());
@@ -54,16 +46,10 @@ impl Env {
         for (day, body) in days {
             let mut e = Entry::new(self.clock.now());
             e.body = (*body).into();
-            diary
-                .save(day.parse().unwrap(), &e, None, self.clock.now())
-                .unwrap();
+            diary.save(day.parse().unwrap(), &e, None, self.clock.now()).unwrap();
         }
         std::fs::create_dir_all(self.config_file().parent().unwrap()).unwrap();
-        std::fs::write(
-            self.config_file(),
-            format!("folder={}\n", self.diary_dir().display()),
-        )
-        .unwrap();
+        std::fs::write(self.config_file(), format!("folder={}\n", self.diary_dir().display())).unwrap();
     }
     fn day_on_disk(&self, day: &str) -> Option<String> {
         let pw = SecretString::from("password1".to_owned());
@@ -109,9 +95,7 @@ fn type_text(w: &DiaryWindow, text: &str) {
 
 fn text(w: &DiaryWindow) -> String {
     let buffer = w.editor_page().text.buffer();
-    buffer
-        .text(&buffer.start_iter(), &buffer.end_iter(), false)
-        .into()
+    buffer.text(&buffer.start_iter(), &buffer.end_iter(), false).into()
 }
 
 // First run ------------------------------------------------------------
@@ -287,10 +271,7 @@ fn view_follows_the_cursor_while_typing() {
     }
     // The text view must own the scrolling (inside a plain container it has
     // no adjustment and the view never follows the cursor) …
-    wait_until("layout", || {
-        view.vadjustment()
-            .is_some_and(|a| a.upper() > a.page_size())
-    });
+    wait_until("layout", || view.vadjustment().is_some_and(|a| a.upper() > a.page_size()));
     // … so that GTK's "keep the cursor visible" step, run on every
     // keystroke, scrolls it. (Headless windows get no keyboard focus, so
     // that step is triggered directly here.)
@@ -317,16 +298,11 @@ fn a_free_line_stays_below_the_cursor() {
         }
     }
     wait_until("text laid out", || {
-        view.vadjustment()
-            .is_some_and(|a| a.upper() > 2.0 * a.page_size() && a.value() > 0.0)
+        view.vadjustment().is_some_and(|a| a.upper() > 2.0 * a.page_size() && a.value() > 0.0)
     });
     let free_below = || {
         let cursor = view.iter_location(&view.buffer().iter_at_mark(&view.buffer().get_insert()));
-        let (_, bottom) = view.buffer_to_window_coords(
-            gtk::TextWindowType::Widget,
-            0,
-            cursor.y() + cursor.height(),
-        );
+        let (_, bottom) = view.buffer_to_window_coords(gtk::TextWindowType::Widget, 0, cursor.y() + cursor.height());
         (view.height() - bottom, cursor.height())
     };
     wait_until("a free line below the cursor", || {
@@ -343,11 +319,7 @@ fn closing_the_window_saves() {
     type_text(&w, "last words");
     w.window().close();
     settle();
-    assert!(
-        env.day_on_disk("2026-11-10")
-            .unwrap()
-            .ends_with("last words")
-    );
+    assert!(env.day_on_disk("2026-11-10").unwrap().ends_with("last words"));
 }
 
 fn previous_and_next_move_between_entries() {
@@ -461,14 +433,7 @@ fn conflicts_are_announced() {
     std::thread::sleep(Duration::from_millis(20));
     let pw = SecretString::from("password1".to_owned());
     let other = Diary::open(&env.diary_dir(), &pw, "desktop").unwrap();
-    other
-        .save(
-            "2026-11-10".parse().unwrap(),
-            &Entry::new(env.clock.now()),
-            None,
-            env.clock.now(),
-        )
-        .unwrap();
+    other.save("2026-11-10".parse().unwrap(), &Entry::new(env.clock.now()), None, env.clock.now()).unwrap();
     type_text(&w, "v1 plus");
     act(&w, "today"); // forces a save
     assert!(w.last_message().unwrap().contains("another device"));
@@ -488,12 +453,8 @@ fn save_errors_are_announced() {
     let bad = env.diary_dir().join("2026/11/2026-11-01.md.age");
     std::fs::create_dir_all(bad.parent().unwrap()).unwrap();
     std::fs::write(bad, "garbage").unwrap();
-    w.editor_page()
-        .calendar
-        .select_day(&gtk::glib::DateTime::from_local(2026, 11, 1, 0, 0, 0.0).unwrap());
-    w.editor_page()
-        .calendar
-        .emit_by_name::<()>("day-selected", &[]);
+    w.editor_page().calendar.select_day(&gtk::glib::DateTime::from_local(2026, 11, 1, 0, 0, 0.0).unwrap());
+    w.editor_page().calendar.emit_by_name::<()>("day-selected", &[]);
     assert!(w.last_message().unwrap().starts_with("Could not open"));
     // Closing is refused while the text cannot be saved.
     type_text(&w, "unsaved");
@@ -526,10 +487,7 @@ fn preferences_show_folder_and_change_password() {
     let w = env.window();
     unlock(&env, &w);
     let prefs = w.preferences();
-    assert_eq!(
-        prefs.folder.subtitle().unwrap(),
-        env.diary_dir().display().to_string()
-    );
+    assert_eq!(prefs.folder.subtitle().unwrap(), env.diary_dir().display().to_string());
     prefs.new_password.set_text("brand new pw");
     prefs.confirm_password.set_text("different");
     prefs.change_password.emit_clicked();
@@ -550,11 +508,7 @@ fn changing_folder_locks_and_returns_to_setup() {
     type_text(&w, "saved before leaving");
     w.preferences().change_folder.emit_clicked();
     assert_eq!(w.visible_page(), "setup");
-    assert!(
-        env.day_on_disk("2026-11-10")
-            .unwrap()
-            .ends_with("saved before leaving")
-    );
+    assert!(env.day_on_disk("2026-11-10").unwrap().ends_with("saved before leaving"));
 }
 
 fn preferences_dialog_and_about_open() {
@@ -604,12 +558,7 @@ fn application_opens_a_window() {
     assert_eq!(app.windows().len(), 1);
     app.activate();
     assert_eq!(app.windows().len(), 1, "a second launch reuses the window");
-    assert_eq!(
-        app.accels_for_action("win.lock")
-            .first()
-            .map(|s| s.to_string()),
-        Some("<Control>l".into())
-    );
+    assert_eq!(app.accels_for_action("win.lock").first().map(|s| s.to_string()), Some("<Control>l".into()));
     for window in app.windows() {
         window.destroy();
     }
@@ -625,34 +574,16 @@ fn system_context_uses_user_config_dir() {
 
 fn paths_under_home_are_shortened() {
     let home = gtk::glib::home_dir();
-    assert_eq!(
-        diary::window::display_path(&home.join("Sync/Diary")),
-        "~/Sync/Diary"
-    );
-    assert_eq!(
-        diary::window::display_path(std::path::Path::new("/mnt/x")),
-        "/mnt/x"
-    );
+    assert_eq!(diary::window::display_path(&home.join("Sync/Diary")), "~/Sync/Diary");
+    assert_eq!(diary::window::display_path(std::path::Path::new("/mnt/x")), "/mnt/x");
 }
 
 fn date_titles() {
     let d = |s: &str| s.parse::<chrono::NaiveDate>().unwrap();
-    assert_eq!(
-        diary::window::day_title(d("2026-01-02")),
-        "Friday 2 January 2026"
-    );
-    assert_eq!(
-        diary::window::day_subtitle(d("2026-01-02"), d("2026-01-02")),
-        "Today"
-    );
-    assert_eq!(
-        diary::window::day_subtitle(d("2026-01-01"), d("2026-01-02")),
-        "Yesterday"
-    );
-    assert_eq!(
-        diary::window::day_subtitle(d("2026-01-03"), d("2026-01-02")),
-        ""
-    );
+    assert_eq!(diary::window::day_title(d("2026-01-02")), "Friday 2 January 2026");
+    assert_eq!(diary::window::day_subtitle(d("2026-01-02"), d("2026-01-02")), "Today");
+    assert_eq!(diary::window::day_subtitle(d("2026-01-01"), d("2026-01-02")), "Yesterday");
+    assert_eq!(diary::window::day_subtitle(d("2026-01-03"), d("2026-01-02")), "");
 }
 
 fn main() {
@@ -660,99 +591,39 @@ fn main() {
     adw::init().unwrap();
     let tests: &[(&str, fn())] = &[
         ("first_run_asks_for_a_folder", first_run_asks_for_a_folder),
-        (
-            "empty_folder_asks_for_a_new_password",
-            empty_folder_asks_for_a_new_password,
-        ),
-        (
-            "new_password_must_be_long_enough_and_match",
-            new_password_must_be_long_enough_and_match,
-        ),
+        ("empty_folder_asks_for_a_new_password", empty_folder_asks_for_a_new_password),
+        ("new_password_must_be_long_enough_and_match", new_password_must_be_long_enough_and_match),
         ("creating_a_diary_opens_today", creating_a_diary_opens_today),
-        (
-            "diary_folder_from_another_computer_asks_to_unlock",
-            diary_folder_from_another_computer_asks_to_unlock,
-        ),
-        (
-            "folder_that_cannot_be_used_shows_error",
-            folder_that_cannot_be_used_shows_error,
-        ),
-        (
-            "other_folder_button_returns_to_setup",
-            other_folder_button_returns_to_setup,
-        ),
-        (
-            "configured_diary_starts_at_unlock",
-            configured_diary_starts_at_unlock,
-        ),
+        ("diary_folder_from_another_computer_asks_to_unlock", diary_folder_from_another_computer_asks_to_unlock),
+        ("folder_that_cannot_be_used_shows_error", folder_that_cannot_be_used_shows_error),
+        ("other_folder_button_returns_to_setup", other_folder_button_returns_to_setup),
+        ("configured_diary_starts_at_unlock", configured_diary_starts_at_unlock),
         ("wrong_password_is_refused", wrong_password_is_refused),
         ("unlock_shows_todays_entry", unlock_shows_todays_entry),
-        (
-            "missing_configured_folder_goes_back_to_setup",
-            missing_configured_folder_goes_back_to_setup,
-        ),
-        (
-            "typing_is_saved_after_a_pause",
-            typing_is_saved_after_a_pause,
-        ),
+        ("missing_configured_folder_goes_back_to_setup", missing_configured_folder_goes_back_to_setup),
+        ("typing_is_saved_after_a_pause", typing_is_saved_after_a_pause),
         ("header_hides_while_typing", header_hides_while_typing),
-        (
-            "view_follows_the_cursor_while_typing",
-            view_follows_the_cursor_while_typing,
-        ),
-        (
-            "a_free_line_stays_below_the_cursor",
-            a_free_line_stays_below_the_cursor,
-        ),
+        ("view_follows_the_cursor_while_typing", view_follows_the_cursor_while_typing),
+        ("a_free_line_stays_below_the_cursor", a_free_line_stays_below_the_cursor),
         ("closing_the_window_saves", closing_the_window_saves),
-        (
-            "previous_and_next_move_between_entries",
-            previous_and_next_move_between_entries,
-        ),
+        ("previous_and_next_move_between_entries", previous_and_next_move_between_entries),
         ("yesterday_is_named", yesterday_is_named),
-        (
-            "calendar_marks_entries_and_opens_days",
-            calendar_marks_entries_and_opens_days,
-        ),
+        ("calendar_marks_entries_and_opens_days", calendar_marks_entries_and_opens_days),
         ("search_finds_and_opens_days", search_finds_and_opens_days),
-        (
-            "search_can_be_left_with_escape_action",
-            search_can_be_left_with_escape_action,
-        ),
+        ("search_can_be_left_with_escape_action", search_can_be_left_with_escape_action),
         ("lock_hides_the_text", lock_hides_the_text),
         ("conflicts_are_announced", conflicts_are_announced),
         ("save_errors_are_announced", save_errors_are_announced),
-        (
-            "font_size_is_applied_and_remembered",
-            font_size_is_applied_and_remembered,
-        ),
-        (
-            "preferences_show_folder_and_change_password",
-            preferences_show_folder_and_change_password,
-        ),
-        (
-            "changing_folder_locks_and_returns_to_setup",
-            changing_folder_locks_and_returns_to_setup,
-        ),
-        (
-            "preferences_dialog_and_about_open",
-            preferences_dialog_and_about_open,
-        ),
+        ("font_size_is_applied_and_remembered", font_size_is_applied_and_remembered),
+        ("preferences_show_folder_and_change_password", preferences_show_folder_and_change_password),
+        ("changing_folder_locks_and_returns_to_setup", changing_folder_locks_and_returns_to_setup),
+        ("preferences_dialog_and_about_open", preferences_dialog_and_about_open),
         ("fullscreen_toggles", fullscreen_toggles),
-        (
-            "window_keeps_working_without_a_handle",
-            window_keeps_working_without_a_handle,
-        ),
+        ("window_keeps_working_without_a_handle", window_keeps_working_without_a_handle),
         ("application_opens_a_window", application_opens_a_window),
-        (
-            "system_context_uses_user_config_dir",
-            system_context_uses_user_config_dir,
-        ),
+        ("system_context_uses_user_config_dir", system_context_uses_user_config_dir),
         ("date_titles", date_titles),
-        (
-            "paths_under_home_are_shortened",
-            paths_under_home_are_shortened,
-        ),
+        ("paths_under_home_are_shortened", paths_under_home_are_shortened),
     ];
     let filter = std::env::args().nth(1).filter(|a| !a.starts_with('-'));
     let mut ran = 0;

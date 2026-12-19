@@ -14,11 +14,7 @@ pub struct Hit {
 
 /// Days whose text contains `query` (ignoring case), newest first.
 /// Days that cannot be decrypted are skipped.
-pub fn search(
-    diary: &Diary,
-    query: &str,
-    now: DateTime<FixedOffset>,
-) -> Result<Vec<Hit>, StoreError> {
+pub fn search(diary: &Diary, query: &str, now: DateTime<FixedOffset>) -> Result<Vec<Hit>, StoreError> {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
         return Ok(Vec::new());
@@ -80,9 +76,7 @@ mod tests {
         for (day, body) in days {
             let mut e = Entry::new(t("2026-11-10T20:00:00Z"));
             e.set_body(body, t("2026-11-10T20:00:00Z"));
-            diary
-                .save(day.parse().unwrap(), &e, None, t("2026-11-10T20:00:00Z"))
-                .unwrap();
+            diary.save(day.parse().unwrap(), &e, None, t("2026-11-10T20:00:00Z")).unwrap();
         }
         (dir, diary)
     }
@@ -98,14 +92,8 @@ mod tests {
         assert_eq!(
             hits,
             [
-                Hit {
-                    date: "2026-03-01".parse().unwrap(),
-                    snippet: "anna called".into()
-                },
-                Hit {
-                    date: "2026-01-01".parse().unwrap(),
-                    snippet: "Went skating with Anna.".into()
-                },
+                Hit { date: "2026-03-01".parse().unwrap(), snippet: "anna called".into() },
+                Hit { date: "2026-01-01".parse().unwrap(), snippet: "Went skating with Anna.".into() },
             ]
         );
     }
@@ -113,21 +101,13 @@ mod tests {
     #[test]
     fn blank_query_finds_nothing() {
         let (_d, diary) = diary_with(&[("2026-01-01", "text")]);
-        assert!(
-            search(&diary, "  ", t("2026-11-10T20:00:00Z"))
-                .unwrap()
-                .is_empty()
-        );
+        assert!(search(&diary, "  ", t("2026-11-10T20:00:00Z")).unwrap().is_empty());
     }
 
     #[test]
     fn header_dates_are_not_searched() {
         let (_d, diary) = diary_with(&[("2026-01-01", "text")]);
-        assert!(
-            search(&diary, "created", t("2026-11-10T20:00:00Z"))
-                .unwrap()
-                .is_empty()
-        );
+        assert!(search(&diary, "created", t("2026-11-10T20:00:00Z")).unwrap().is_empty());
     }
 
     #[test]
@@ -135,12 +115,7 @@ mod tests {
         let (_d, diary) = diary_with(&[("2026-01-01", "findme")]);
         let bad = diary.path_for("2026-01-02".parse().unwrap());
         std::fs::write(bad, "garbage").unwrap();
-        assert_eq!(
-            search(&diary, "findme", t("2026-11-10T20:00:00Z"))
-                .unwrap()
-                .len(),
-            1
-        );
+        assert_eq!(search(&diary, "findme", t("2026-11-10T20:00:00Z")).unwrap().len(), 1);
     }
 
     #[test]

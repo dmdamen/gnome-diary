@@ -29,42 +29,22 @@ pub struct PasswordPage {
 impl PasswordPage {
     pub fn new() -> Self {
         let password = adw::PasswordEntryRow::builder().title("Password").build();
-        let confirm = adw::PasswordEntryRow::builder()
-            .title("Repeat Password")
-            .build();
-        let rows = gtk::ListBox::builder()
-            .selection_mode(gtk::SelectionMode::None)
-            .css_classes(["boxed-list"])
-            .build();
+        let confirm = adw::PasswordEntryRow::builder().title("Repeat Password").build();
+        let rows = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
         rows.append(&password);
         rows.append(&confirm);
-        let problem = gtk::Label::builder()
-            .css_classes(["error"])
-            .wrap(true)
-            .visible(false)
-            .build();
-        let submit = gtk::Button::builder()
-            .halign(gtk::Align::Center)
-            .css_classes(["suggested-action", "pill"])
-            .build();
-        let other_folder = gtk::Button::builder()
-            .label("Use Another Folder")
-            .halign(gtk::Align::Center)
-            .css_classes(["flat"])
-            .build();
+        let problem = gtk::Label::builder().css_classes(["error"]).wrap(true).visible(false).build();
+        let submit =
+            gtk::Button::builder().halign(gtk::Align::Center).css_classes(["suggested-action", "pill"]).build();
+        let other_folder =
+            gtk::Button::builder().label("Use Another Folder").halign(gtk::Align::Center).css_classes(["flat"]).build();
         let column = gtk::Box::new(gtk::Orientation::Vertical, 18);
-        for w in [
-            rows.upcast_ref::<gtk::Widget>(),
-            problem.upcast_ref(),
-            submit.upcast_ref(),
-            other_folder.upcast_ref(),
-        ] {
+        for w in
+            [rows.upcast_ref::<gtk::Widget>(), problem.upcast_ref(), submit.upcast_ref(), other_folder.upcast_ref()]
+        {
             column.append(w);
         }
-        let clamp = adw::Clamp::builder()
-            .maximum_size(400)
-            .child(&column)
-            .build();
+        let clamp = adw::Clamp::builder().maximum_size(400).child(&column).build();
         let status = adw::StatusPage::builder()
             .icon_name("system-lock-screen-symbolic")
             .css_classes(["compact"])
@@ -102,8 +82,7 @@ impl PasswordPage {
             }
             Mode::Unlock => {
                 self.status.set_title("Diary Locked");
-                self.status
-                    .set_description(Some(&format!("Enter the password for {place}")));
+                self.status.set_description(Some(&format!("Enter the password for {place}")));
             }
         }
         self.confirm.set_visible(mode == Mode::Create);

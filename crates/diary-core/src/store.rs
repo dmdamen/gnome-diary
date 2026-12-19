@@ -92,28 +92,16 @@ Do not delete the .diary folder: without it the entries cannot be read.
 impl Diary {
     /// Starts a new diary in `root` (which may already hold other files).
     /// `device` names this computer in conflict copies.
-    pub fn create(
-        root: &Path,
-        password: &SecretString,
-        cost: KdfCost,
-        device: &str,
-    ) -> Result<Self, StoreError> {
+    pub fn create(root: &Path, password: &SecretString, cost: KdfCost, device: &str) -> Result<Self, StoreError> {
         if is_diary(root) {
             return Err(StoreError::AlreadyADiary);
         }
         let keys = Keyring::generate();
         let meta = root.join(META_DIR);
         write_atomic(&meta.join(README_FILE), README.as_bytes())?;
-        write_atomic(
-            &meta.join(RECIPIENT_FILE),
-            format!("{}\n", keys.recipient()).as_bytes(),
-        )?;
+        write_atomic(&meta.join(RECIPIENT_FILE), format!("{}\n", keys.recipient()).as_bytes())?;
         write_atomic(&meta.join(KEY_FILE), &keys.key_file(password, cost))?;
-        Ok(Self {
-            root: root.to_owned(),
-            keys,
-            device: device.to_owned(),
-        })
+        Ok(Self { root: root.to_owned(), keys, device: device.to_owned() })
     }
 
     /// Unlocks an existing diary.
@@ -122,11 +110,7 @@ impl Diary {
             return Err(StoreError::NotADiary);
         }
         let key_file = fs::read(root.join(META_DIR).join(KEY_FILE))?;
-        Ok(Self {
-            root: root.to_owned(),
-            keys: Keyring::unlock(&key_file, password)?,
-            device: device.to_owned(),
-        })
+        Ok(Self { root: root.to_owned(), keys: Keyring::unlock(&key_file, password)?, device: device.to_owned() })
     }
 
     pub fn root(&self) -> &Path {
@@ -152,10 +136,8 @@ impl Diary {
             for month in subdirs(&year)? {
                 for file in fs::read_dir(&month)? {
                     let name = file?.file_name();
-                    let date = name
-                        .to_str()
-                        .and_then(|n| n.strip_suffix(SUFFIX))
-                        .and_then(|n| n.parse::<NaiveDate>().ok());
+                    let date =
+                        name.to_str().and_then(|n| n.strip_suffix(SUFFIX)).and_then(|n| n.parse::<NaiveDate>().ok());
                     dates.extend(date);
                 }
             }
@@ -169,16 +151,10 @@ impl Diary {
     pub fn load(&self, date: NaiveDate, now: DateTime<FixedOffset>) -> Result<Loaded, StoreError> {
         let path = self.path_for(date);
         let Some(version) = version_of(&path)? else {
-            return Ok(Loaded {
-                entry: Entry::new(now),
-                version: None,
-            });
+            return Ok(Loaded { entry: Entry::new(now), version: None });
         };
         let plain = self.keys.decrypt(&fs::read(&path)?)?;
-        Ok(Loaded {
-            entry: Entry::parse(&String::from_utf8_lossy(&plain), now),
-            version: Some(version),
-        })
+        Ok(Loaded { entry: Entry::parse(&String::from_utf8_lossy(&plain), now), version: Some(version) })
     }
 
     /// Saves `entry` for `date`. `expected` is the version returned by the
@@ -205,10 +181,7 @@ impl Diary {
             _ => None,
         };
         write_atomic(&path, &self.keys.encrypt(entry.render().as_bytes()))?;
-        Ok(Saved {
-            version: version_of(&path)?.expect("just written"),
-            conflict_copy,
-        })
+        Ok(Saved { version: version_of(&path)?.expect("just written"), conflict_copy })
     }
 
     /// Removes the file for `date` (used when an entry is emptied).
@@ -229,10 +202,7 @@ impl Diary {
 
 fn version_of(path: &Path) -> io::Result<Option<Version>> {
     match fs::metadata(path) {
-        Ok(meta) => Ok(Some(Version {
-            modified: meta.modified()?,
-            len: meta.len(),
-        })),
+        Ok(meta) => Ok(Some(Version { modified: meta.modified()?, len: meta.len() })),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e),
     }
@@ -243,10 +213,7 @@ fn subdirs(dir: &Path) -> io::Result<Vec<PathBuf>> {
     let mut found = Vec::new();
     for item in fs::read_dir(dir)? {
         let item = item?;
-        let numeric = item
-            .file_name()
-            .to_str()
-            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        let numeric = item.file_name().to_str().is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
         if numeric && item.file_type()?.is_dir() {
             found.push(item.path());
         }
@@ -331,10 +298,7 @@ mod tests {
     #[test]
     fn create_refuses_existing_diary() {
         let (dir, _) = new_diary();
-        assert!(matches!(
-            Diary::create(dir.path(), &pw("x"), CHEAP, "laptop"),
-            Err(StoreError::AlreadyADiary)
-        ));
+        assert!(matches!(Diary::create(dir.path(), &pw("x"), CHEAP, "laptop"), Err(StoreError::AlreadyADiary)));
     }
 
     #[test]
@@ -346,19 +310,13 @@ mod tests {
             Err(StoreError::Crypto(CryptoError::WrongPassword))
         ));
         let empty = tempfile::tempdir().unwrap();
-        assert!(matches!(
-            Diary::open(empty.path(), &pw("pw"), "desktop"),
-            Err(StoreError::NotADiary)
-        ));
+        assert!(matches!(Diary::open(empty.path(), &pw("pw"), "desktop"), Err(StoreError::NotADiary)));
     }
 
     #[test]
     fn path_is_year_month_date() {
         let (dir, diary) = new_diary();
-        assert_eq!(
-            diary.path_for(d("2026-03-07")),
-            dir.path().join("2026/03/2026-03-07.md.age")
-        );
+        assert_eq!(diary.path_for(d("2026-03-07")), dir.path().join("2026/03/2026-03-07.md.age"));
     }
 
     #[test]
@@ -374,16 +332,12 @@ mod tests {
     fn saved_entry_loads_back_and_is_encrypted_on_disk() {
         let (_dir, diary) = new_diary();
         let e = entry("Secret thoughts");
-        let saved = diary
-            .save(d("2026-11-10"), &e, None, t("2026-11-10T20:05:00+01:00"))
-            .unwrap();
+        let saved = diary.save(d("2026-11-10"), &e, None, t("2026-11-10T20:05:00+01:00")).unwrap();
         assert_eq!(saved.conflict_copy, None);
         let raw = fs::read(diary.path_for(d("2026-11-10"))).unwrap();
         assert!(raw.starts_with(b"age-encryption.org/v1"));
         assert!(!String::from_utf8_lossy(&raw).contains("Secret"));
-        let loaded = diary
-            .load(d("2026-11-10"), t("2026-11-11T00:00:00Z"))
-            .unwrap();
+        let loaded = diary.load(d("2026-11-10"), t("2026-11-11T00:00:00Z")).unwrap();
         assert_eq!(loaded.entry, e);
         assert_eq!(loaded.version, Some(saved.version));
     }
@@ -391,19 +345,9 @@ mod tests {
     #[test]
     fn save_leaves_no_temp_files() {
         let (_dir, diary) = new_diary();
-        diary
-            .save(
-                d("2026-11-10"),
-                &entry("x"),
-                None,
-                t("2026-11-10T20:05:00Z"),
-            )
-            .unwrap();
+        diary.save(d("2026-11-10"), &entry("x"), None, t("2026-11-10T20:05:00Z")).unwrap();
         let month = diary.path_for(d("2026-11-10")).parent().unwrap().to_owned();
-        let names: Vec<_> = fs::read_dir(month)
-            .unwrap()
-            .map(|e| e.unwrap().file_name())
-            .collect();
+        let names: Vec<_> = fs::read_dir(month).unwrap().map(|e| e.unwrap().file_name()).collect();
         assert_eq!(names, ["2026-11-10.md.age"]);
     }
 
@@ -411,66 +355,30 @@ mod tests {
     fn repeated_saves_with_current_version_do_not_conflict() {
         let (_dir, diary) = new_diary();
         let day = d("2026-11-10");
-        let first = diary
-            .save(day, &entry("a"), None, t("2026-11-10T20:05:00Z"))
-            .unwrap();
+        let first = diary.save(day, &entry("a"), None, t("2026-11-10T20:05:00Z")).unwrap();
         tick();
-        let second = diary
-            .save(
-                day,
-                &entry("ab"),
-                Some(first.version),
-                t("2026-11-10T20:06:00Z"),
-            )
-            .unwrap();
+        let second = diary.save(day, &entry("ab"), Some(first.version), t("2026-11-10T20:06:00Z")).unwrap();
         assert_eq!(second.conflict_copy, None);
-        assert_eq!(
-            diary
-                .load(day, t("2026-11-11T00:00:00Z"))
-                .unwrap()
-                .entry
-                .body,
-            "ab"
-        );
+        assert_eq!(diary.load(day, t("2026-11-11T00:00:00Z")).unwrap().entry.body, "ab");
     }
 
     #[test]
     fn changed_on_disk_keeps_their_version_as_conflict_copy() {
         let (_dir, diary) = new_diary();
         let day = d("2026-11-10");
-        let mine = diary
-            .save(day, &entry("mine"), None, t("2026-11-10T20:05:00Z"))
-            .unwrap();
+        let mine = diary.save(day, &entry("mine"), None, t("2026-11-10T20:05:00Z")).unwrap();
         tick();
         // Another device syncs in a different version.
         let other = Diary::open(diary.root(), &pw("pw"), "desktop").unwrap();
-        other
-            .save(day, &entry("theirs!"), None, t("2026-11-10T20:06:00Z"))
-            .ok();
+        other.save(day, &entry("theirs!"), None, t("2026-11-10T20:06:00Z")).ok();
         tick();
-        let saved = diary
-            .save(
-                day,
-                &entry("mine, edited"),
-                Some(mine.version),
-                t("2026-11-10T21:07:08+01:00"),
-            )
-            .unwrap();
+        let saved =
+            diary.save(day, &entry("mine, edited"), Some(mine.version), t("2026-11-10T21:07:08+01:00")).unwrap();
         let copy = saved.conflict_copy.expect("conflict copy");
-        assert_eq!(
-            copy.file_name().unwrap(),
-            "2026-11-10.conflict-laptop-20261110-210708.md.age"
-        );
+        assert_eq!(copy.file_name().unwrap(), "2026-11-10.conflict-laptop-20261110-210708.md.age");
         let theirs = diary.keys().decrypt(&fs::read(&copy).unwrap()).unwrap();
         assert!(String::from_utf8(theirs).unwrap().ends_with("theirs!"));
-        assert_eq!(
-            diary
-                .load(day, t("2026-11-11T00:00:00Z"))
-                .unwrap()
-                .entry
-                .body,
-            "mine, edited"
-        );
+        assert_eq!(diary.load(day, t("2026-11-11T00:00:00Z")).unwrap().entry.body, "mine, edited");
     }
 
     #[test]
@@ -478,12 +386,8 @@ mod tests {
         let (_dir, diary) = new_diary();
         let day = d("2026-11-10");
         let other = Diary::open(diary.root(), &pw("pw"), "desktop").unwrap();
-        other
-            .save(day, &entry("from desktop"), None, t("2026-11-10T08:00:00Z"))
-            .unwrap();
-        let saved = diary
-            .save(day, &entry("from laptop"), None, t("2026-11-10T09:00:00Z"))
-            .unwrap();
+        other.save(day, &entry("from desktop"), None, t("2026-11-10T08:00:00Z")).unwrap();
+        let saved = diary.save(day, &entry("from laptop"), None, t("2026-11-10T09:00:00Z")).unwrap();
         assert!(saved.conflict_copy.is_some());
     }
 
@@ -491,24 +395,15 @@ mod tests {
     fn dates_lists_days_from_file_names_only() {
         let (dir, diary) = new_diary();
         for day in ["2026-11-10", "2025-12-31", "2026-01-05"] {
-            diary
-                .save(d(day), &entry("x"), None, t("2026-11-10T20:05:00Z"))
-                .unwrap();
+            diary.save(d(day), &entry("x"), None, t("2026-11-10T20:05:00Z")).unwrap();
         }
         // Noise that must be ignored.
-        fs::write(
-            dir.path().join("2026/11/2026-11-09.conflict-x-1-2.md.age"),
-            "x",
-        )
-        .unwrap();
+        fs::write(dir.path().join("2026/11/2026-11-09.conflict-x-1-2.md.age"), "x").unwrap();
         fs::write(dir.path().join("2026/11/notes.txt"), "x").unwrap();
         fs::write(dir.path().join("2026/11/2026-13-45.md.age"), "x").unwrap();
         fs::create_dir_all(dir.path().join("Photos")).unwrap();
         fs::write(dir.path().join("2026/stray-file"), "x").unwrap();
-        assert_eq!(
-            diary.dates().unwrap(),
-            [d("2025-12-31"), d("2026-01-05"), d("2026-11-10")]
-        );
+        assert_eq!(diary.dates().unwrap(), [d("2025-12-31"), d("2026-01-05"), d("2026-11-10")]);
     }
 
     #[test]
@@ -533,9 +428,7 @@ mod tests {
     fn remove_deletes_day_and_ignores_missing() {
         let (_dir, diary) = new_diary();
         let day = d("2026-11-10");
-        diary
-            .save(day, &entry("x"), None, t("2026-11-10T20:05:00Z"))
-            .unwrap();
+        diary.save(day, &entry("x"), None, t("2026-11-10T20:05:00Z")).unwrap();
         diary.remove(day).unwrap();
         assert!(diary.dates().unwrap().is_empty());
         diary.remove(day).unwrap();
@@ -545,20 +438,11 @@ mod tests {
     fn change_password_keeps_entries_readable() {
         let (dir, diary) = new_diary();
         let day = d("2026-11-10");
-        diary
-            .save(day, &entry("kept"), None, t("2026-11-10T20:05:00Z"))
-            .unwrap();
+        diary.save(day, &entry("kept"), None, t("2026-11-10T20:05:00Z")).unwrap();
         diary.change_password(&pw("new"), CHEAP).unwrap();
         assert!(Diary::open(dir.path(), &pw("pw"), "x").is_err());
         let reopened = Diary::open(dir.path(), &pw("new"), "x").unwrap();
-        assert_eq!(
-            reopened
-                .load(day, t("2026-11-11T00:00:00Z"))
-                .unwrap()
-                .entry
-                .body,
-            "kept"
-        );
+        assert_eq!(reopened.load(day, t("2026-11-11T00:00:00Z")).unwrap().entry.body, "kept");
     }
 
     #[test]
@@ -567,15 +451,9 @@ mod tests {
         let file = dir.path().join("a-file");
         fs::write(&file, "x").unwrap();
         // A diary cannot be made inside a regular file.
-        assert!(matches!(
-            Diary::create(&file.join("diary"), &pw("pw"), CHEAP, "laptop"),
-            Err(StoreError::Io(_))
-        ));
+        assert!(matches!(Diary::create(&file.join("diary"), &pw("pw"), CHEAP, "laptop"), Err(StoreError::Io(_))));
         let err = StoreError::from(io::Error::other("disk on fire"));
         assert_eq!(err.to_string(), "disk on fire");
-        assert_eq!(
-            StoreError::NotADiary.to_string(),
-            "this folder does not contain a diary"
-        );
+        assert_eq!(StoreError::NotADiary.to_string(), "this folder does not contain a diary");
     }
 }

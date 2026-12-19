@@ -23,10 +23,7 @@ impl SetupPage {
             )
             .child(&choose)
             .build();
-        SetupPage {
-            root: page_with_header(&status),
-            choose,
-        }
+        SetupPage { root: page_with_header(&status), choose }
     }
 }
 

@@ -21,11 +21,7 @@ impl Config {
     /// Reads the settings from `file`. A missing or unreadable file gives
     /// the defaults (so the app asks for a folder again).
     pub fn load(file: &Path) -> Self {
-        let mut config = Self {
-            file: file.to_owned(),
-            folder: None,
-            font_size: DEFAULT_FONT_SIZE,
-        };
+        let mut config = Self { file: file.to_owned(), folder: None, font_size: DEFAULT_FONT_SIZE };
         let text = fs::read_to_string(file).unwrap_or_default();
         for (key, value) in text.lines().filter_map(|l| l.split_once('=')) {
             match (key.trim(), value.trim()) {

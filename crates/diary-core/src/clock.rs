@@ -22,9 +22,7 @@ pub struct ManualClock {
 
 impl ManualClock {
     pub fn new(rfc3339: &str) -> Self {
-        Self {
-            now: std::cell::Cell::new(parse(rfc3339)),
-        }
+        Self { now: std::cell::Cell::new(parse(rfc3339)) }
     }
 
     pub fn set(&self, rfc3339: &str) {

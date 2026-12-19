@@ -76,9 +76,7 @@ fn main() {
     for day in ["2026-11-02", "2026-11-05", "2026-11-09"] {
         let mut e = Entry::new(clock.now());
         e.body = "…".into();
-        diary
-            .save(day.parse().unwrap(), &e, None, clock.now())
-            .unwrap();
+        diary.save(day.parse().unwrap(), &e, None, clock.now()).unwrap();
     }
     w.window().destroy();
 

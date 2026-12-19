@@ -38,15 +38,7 @@ impl Session {
         let date = now.date_naive();
         let loaded = diary.load(date, now)?;
         let dates = diary.dates()?.into_iter().collect();
-        Ok(Self {
-            diary,
-            clock,
-            date,
-            entry: loaded.entry,
-            version: loaded.version,
-            last_edit: None,
-            dates,
-        })
+        Ok(Self { diary, clock, date, entry: loaded.entry, version: loaded.version, last_edit: None, dates })
     }
 
     pub fn diary(&self) -> &Diary {
@@ -114,9 +106,7 @@ impl Session {
             self.version = None;
             self.dates.remove(&self.date);
         } else {
-            let saved = self
-                .diary
-                .save(self.date, &self.entry, self.version, self.now())?;
+            let saved = self.diary.save(self.date, &self.entry, self.version, self.now())?;
             self.version = Some(saved.version);
             self.dates.insert(self.date);
             notice = saved.conflict_copy.map(Notice::ConflictKept);
@@ -181,18 +171,13 @@ mod tests {
         let pw = SecretString::from("pw".to_owned());
         let diary = Diary::create(dir.path(), &pw, KdfCost(2), "laptop").unwrap();
         for (day, body) in days {
-            let mut e =
-                Entry::new(DateTime::parse_from_rfc3339("2026-01-01T12:00:00+01:00").unwrap());
+            let mut e = Entry::new(DateTime::parse_from_rfc3339("2026-01-01T12:00:00+01:00").unwrap());
             e.body = (*body).to_owned();
             diary.save(d(day), &e, None, e.created).unwrap();
         }
         let clock = Rc::new(ManualClock::new("2026-11-10T20:55:03+01:00"));
         let session = Session::start(diary, Box::new(clock.clone())).unwrap();
-        Fixture {
-            _dir: dir,
-            clock,
-            session,
-        }
+        Fixture { _dir: dir, clock, session }
     }
 
     fn fixture() -> Fixture {
@@ -212,10 +197,7 @@ mod tests {
         assert_eq!(f.session.date(), d("2026-11-10"));
         assert_eq!(f.session.today(), d("2026-11-10"));
         assert_eq!(f.session.entry().body, "");
-        assert_eq!(
-            f.session.entry().created.to_rfc3339(),
-            "2026-11-10T20:55:03+01:00"
-        );
+        assert_eq!(f.session.entry().created.to_rfc3339(), "2026-11-10T20:55:03+01:00");
         assert!(!f.session.is_dirty());
         assert_eq!(f.session.now(), f.clock.now());
     }
@@ -240,11 +222,7 @@ mod tests {
         assert_eq!(on_disk(&f, "2026-11-10"), None);
         f.clock.advance(Duration::milliseconds(100));
         f.session.tick().unwrap();
-        assert!(
-            on_disk(&f, "2026-11-10")
-                .unwrap()
-                .ends_with("Dear diary, today")
-        );
+        assert!(on_disk(&f, "2026-11-10").unwrap().ends_with("Dear diary, today"));
         assert!(!f.session.is_dirty());
         assert!(f.session.dates().contains(&d("2026-11-10")));
     }
@@ -325,16 +303,9 @@ mod tests {
         let mut f = fixture_with(&[("2026-11-10", "v1")]);
         // Another device rewrites today's file.
         std::thread::sleep(std::time::Duration::from_millis(20));
-        let other = Diary::open(
-            f.session.diary().root(),
-            &SecretString::from("pw".to_owned()),
-            "desktop",
-        )
-        .unwrap();
+        let other = Diary::open(f.session.diary().root(), &SecretString::from("pw".to_owned()), "desktop").unwrap();
         let theirs = Entry::new(f.clock.now());
-        other
-            .save(d("2026-11-10"), &theirs, None, f.clock.now())
-            .ok();
+        other.save(d("2026-11-10"), &theirs, None, f.clock.now()).ok();
         f.session.edit("v1 and more");
         match f.session.save().unwrap() {
             Some(Notice::ConflictKept(path)) => assert!(path.exists()),
@@ -354,11 +325,7 @@ mod tests {
 
     #[test]
     fn previous_and_next_walk_days_with_entries() {
-        let mut f = fixture_with(&[
-            ("2026-10-01", "a"),
-            ("2026-10-15", "b"),
-            ("2026-11-01", "c"),
-        ]);
+        let mut f = fixture_with(&[("2026-10-01", "a"), ("2026-10-15", "b"), ("2026-11-01", "c")]);
         assert_eq!(f.session.previous(), Some(d("2026-11-01")));
         assert_eq!(f.session.next(), None);
         f.session.open(d("2026-10-15")).unwrap();
@@ -383,10 +350,7 @@ mod tests {
     fn refresh_picks_up_synced_days() {
         let mut f = fixture();
         let e = Entry::new(f.clock.now());
-        f.session
-            .diary()
-            .save(d("2026-09-09"), &e, None, f.clock.now())
-            .unwrap();
+        f.session.diary().save(d("2026-09-09"), &e, None, f.clock.now()).unwrap();
         assert!(f.session.dates().is_empty());
         f.session.refresh_dates().unwrap();
         assert!(f.session.dates().contains(&d("2026-09-09")));

@@ -42,20 +42,15 @@ pub struct Keyring {
 impl Keyring {
     /// Makes a new key pair.
     pub fn generate() -> Self {
-        Self {
-            identity: x25519::Identity::generate(),
-        }
+        Self { identity: x25519::Identity::generate() }
     }
 
     /// Opens `.diary/identity.age` with the password.
     pub fn unlock(key_file: &[u8], password: &SecretString) -> Result<Self, CryptoError> {
-        let plain =
-            age::decrypt(&age::scrypt::Identity::new(password.clone()), key_file).map_err(|e| {
-                match e {
-                    age::DecryptError::DecryptionFailed => CryptoError::WrongPassword,
-                    _ => CryptoError::BadKeyFile,
-                }
-            })?;
+        let plain = age::decrypt(&age::scrypt::Identity::new(password.clone()), key_file).map_err(|e| match e {
+            age::DecryptError::DecryptionFailed => CryptoError::WrongPassword,
+            _ => CryptoError::BadKeyFile,
+        })?;
         let text = SecretString::from(String::from_utf8_lossy(&plain).into_owned());
         let identity = text
             .expose_secret()
@@ -136,41 +131,25 @@ mod tests {
     #[test]
     fn unlock_with_wrong_password_fails() {
         let file = Keyring::generate().key_file(&pw("right"), CHEAP);
-        assert_eq!(
-            Keyring::unlock(&file, &pw("wrong")).err(),
-            Some(CryptoError::WrongPassword)
-        );
+        assert_eq!(Keyring::unlock(&file, &pw("wrong")).err(), Some(CryptoError::WrongPassword));
     }
 
     #[test]
     fn unlock_rejects_garbage_key_file() {
-        assert_eq!(
-            Keyring::unlock(b"not age at all", &pw("x")).err(),
-            Some(CryptoError::BadKeyFile)
-        );
+        assert_eq!(Keyring::unlock(b"not age at all", &pw("x")).err(), Some(CryptoError::BadKeyFile));
     }
 
     #[test]
     fn unlock_rejects_key_file_that_holds_no_key() {
-        let file = age::encrypt(
-            &age::scrypt::Recipient::new(pw("pw")),
-            b"# just a comment\n",
-        )
-        .unwrap();
-        assert_eq!(
-            Keyring::unlock(&file, &pw("pw")).err(),
-            Some(CryptoError::BadKeyFile)
-        );
+        let file = age::encrypt(&age::scrypt::Recipient::new(pw("pw")), b"# just a comment\n").unwrap();
+        assert_eq!(Keyring::unlock(&file, &pw("pw")).err(), Some(CryptoError::BadKeyFile));
     }
 
     #[test]
     fn unlock_rejects_key_file_not_protected_by_a_password() {
         let other = Keyring::generate();
         let file = other.encrypt(b"AGE-SECRET-KEY-1");
-        assert_eq!(
-            Keyring::unlock(&file, &pw("pw")).err(),
-            Some(CryptoError::BadKeyFile)
-        );
+        assert_eq!(Keyring::unlock(&file, &pw("pw")).err(), Some(CryptoError::BadKeyFile));
     }
 
     #[test]
@@ -184,21 +163,12 @@ mod tests {
     fn foreign_or_damaged_files_do_not_decrypt() {
         let keys = Keyring::generate();
         let other = Keyring::generate();
-        assert_eq!(
-            keys.decrypt(&other.encrypt(b"x")).err(),
-            Some(CryptoError::Undecryptable)
-        );
-        assert_eq!(
-            keys.decrypt(b"plain text").err(),
-            Some(CryptoError::Undecryptable)
-        );
+        assert_eq!(keys.decrypt(&other.encrypt(b"x")).err(), Some(CryptoError::Undecryptable));
+        assert_eq!(keys.decrypt(b"plain text").err(), Some(CryptoError::Undecryptable));
         let mut sealed = keys.encrypt(b"some text");
         let last = sealed.len() - 1;
         sealed[last] ^= 1;
-        assert_eq!(
-            keys.decrypt(&sealed).err(),
-            Some(CryptoError::Undecryptable)
-        );
+        assert_eq!(keys.decrypt(&sealed).err(), Some(CryptoError::Undecryptable));
     }
 
     #[test]
@@ -210,11 +180,7 @@ mod tests {
 
     fn age_cli(args: &[&str]) -> Vec<u8> {
         let out = Command::new("age").args(args).output().expect("age CLI");
-        assert!(
-            out.status.success(),
-            "{}",
-            String::from_utf8_lossy(&out.stderr)
-        );
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
         out.stdout
     }
 
@@ -223,11 +189,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let keys = Keyring::generate();
         // What `age -d .diary/identity.age` would give the user.
-        let plain_key = age::decrypt(
-            &age::scrypt::Identity::new(pw("pw")),
-            &keys.key_file(&pw("pw"), CHEAP),
-        )
-        .unwrap();
+        let plain_key = age::decrypt(&age::scrypt::Identity::new(pw("pw")), &keys.key_file(&pw("pw"), CHEAP)).unwrap();
         let id = dir.path().join("id");
         let entry = dir.path().join("entry.age");
         std::fs::write(&id, plain_key).unwrap();

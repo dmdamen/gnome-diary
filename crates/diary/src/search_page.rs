@@ -18,17 +18,9 @@ pub struct SearchPage {
 
 impl SearchPage {
     pub fn new() -> Self {
-        let entry = gtk::SearchEntry::builder()
-            .placeholder_text("Search your diary")
-            .hexpand(true)
-            .build();
+        let entry = gtk::SearchEntry::builder().placeholder_text("Search your diary").hexpand(true).build();
         let header = adw::HeaderBar::new();
-        header.set_title_widget(Some(
-            &adw::Clamp::builder()
-                .maximum_size(400)
-                .child(&entry)
-                .build(),
-        ));
+        header.set_title_widget(Some(&adw::Clamp::builder().maximum_size(400).child(&entry).build()));
         let results = gtk::ListBox::builder()
             .selection_mode(gtk::SelectionMode::None)
             .css_classes(["boxed-list"])
@@ -45,28 +37,14 @@ impl SearchPage {
             .vexpand(true)
             .build();
         let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        column.append(
-            &adw::Clamp::builder()
-                .maximum_size(720)
-                .child(&results)
-                .build(),
-        );
+        column.append(&adw::Clamp::builder().maximum_size(720).child(&results).build());
         column.append(&empty);
         let root = adw::ToolbarView::new();
         root.add_top_bar(&header);
         root.set_content(Some(
-            &gtk::ScrolledWindow::builder()
-                .hscrollbar_policy(gtk::PolicyType::Never)
-                .child(&column)
-                .build(),
+            &gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).child(&column).build(),
         ));
-        SearchPage {
-            root,
-            entry,
-            results,
-            empty,
-            dates: RefCell::new(Vec::new()),
-        }
+        SearchPage { root, entry, results, empty, dates: RefCell::new(Vec::new()) }
     }
 
     /// Shows `hits`; `query_given` tells an empty result from no search.
@@ -86,10 +64,7 @@ impl SearchPage {
     }
 
     pub fn date_at(&self, index: i32) -> Option<NaiveDate> {
-        self.dates
-            .borrow()
-            .get(usize::try_from(index).ok()?)
-            .copied()
+        self.dates.borrow().get(usize::try_from(index).ok()?).copied()
     }
 
     pub fn result_count(&self) -> u32 {

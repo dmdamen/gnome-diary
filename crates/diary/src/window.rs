@@ -47,10 +47,7 @@ impl Context {
 
 /// "Tuesday 10 November 2026", in the user's language.
 pub fn day_title(date: NaiveDate) -> String {
-    glib_date(date)
-        .format("%A %-d %B %Y")
-        .map(|s| s.to_string())
-        .unwrap_or_else(|_| date.to_string())
+    glib_date(date).format("%A %-d %B %Y").map(|s| s.to_string()).unwrap_or_else(|_| date.to_string())
 }
 
 pub fn day_subtitle(date: NaiveDate, today: NaiveDate) -> &'static str {
@@ -64,26 +61,10 @@ pub fn day_subtitle(date: NaiveDate, today: NaiveDate) -> &'static str {
 }
 
 fn glib_date(date: NaiveDate) -> glib::DateTime {
-    glib::DateTime::from_local(
-        date.year(),
-        date.month() as i32,
-        date.day() as i32,
-        12,
-        0,
-        0.0,
-    )
-    .expect("valid date")
+    glib::DateTime::from_local(date.year(), date.month() as i32, date.day() as i32, 12, 0, 0.0).expect("valid date")
 }
 
-const ACTIONS_NEEDING_SESSION: &[&str] = &[
-    "previous",
-    "next",
-    "today",
-    "calendar",
-    "search",
-    "lock",
-    "preferences",
-];
+const ACTIONS_NEEDING_SESSION: &[&str] = &["previous", "next", "today", "calendar", "search", "lock", "preferences"];
 
 #[derive(Clone)]
 pub struct DiaryWindow {
@@ -143,17 +124,9 @@ impl DiaryWindow {
         let display = gtk::prelude::WidgetExt::display(&window);
         let style = gtk::CssProvider::new();
         style.load_from_string(include_str!("style.css"));
-        gtk::style_context_add_provider_for_display(
-            &display,
-            &style,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
+        gtk::style_context_add_provider_for_display(&display, &style, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
         let font_css = gtk::CssProvider::new();
-        gtk::style_context_add_provider_for_display(
-            &display,
-            &font_css,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
+        gtk::style_context_add_provider_for_display(&display, &font_css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
 
         let prefs = Preferences::new(config.font_size);
         let this = DiaryWindow {
@@ -214,11 +187,7 @@ impl DiaryWindow {
     }
 
     pub fn visible_page(&self) -> String {
-        self.inner
-            .stack
-            .visible_child_name()
-            .map(|s| s.to_string())
-            .unwrap_or_default()
+        self.inner.stack.visible_child_name().map(|s| s.to_string()).unwrap_or_default()
     }
 
     /// The last message shown to the user (as a toast).
@@ -266,33 +235,22 @@ impl DiaryWindow {
                 self.message(format!("Could not save settings: {e}"));
             }
         }
-        let mode = if store::is_diary(folder) {
-            Mode::Unlock
-        } else {
-            Mode::Create
-        };
+        let mode = if store::is_diary(folder) { Mode::Unlock } else { Mode::Create };
         self.inner.password.show(mode, folder);
         self.show_page("password");
         self.inner.password.password.grab_focus();
     }
 
     fn ask_for_folder(&self) {
-        let dialog = gtk::FileDialog::builder()
-            .title("Choose a Folder for Your Diary")
-            .modal(true)
-            .build();
+        let dialog = gtk::FileDialog::builder().title("Choose a Folder for Your Diary").modal(true).build();
         let weak = self.downgrade();
-        dialog.select_folder(
-            Some(&self.inner.window),
-            gio::Cancellable::NONE,
-            move |result| {
-                if let (Some(window), Ok(file)) = (weak.upgrade(), result)
-                    && let Some(path) = file.path()
-                {
-                    window.folder_chosen(&path);
-                }
-            },
-        );
+        dialog.select_folder(Some(&self.inner.window), gio::Cancellable::NONE, move |result| {
+            if let (Some(window), Ok(file)) = (weak.upgrade(), result)
+                && let Some(path) = file.path()
+            {
+                window.folder_chosen(&path);
+            }
+        });
     }
 
     fn submit_password(&self) {
@@ -332,10 +290,7 @@ impl DiaryWindow {
         match result.and_then(|diary| Session::start(diary, clock)) {
             Ok(session) => {
                 page.clear();
-                self.inner
-                    .prefs
-                    .folder
-                    .set_subtitle(&display_path(session.diary().root()));
+                self.inner.prefs.folder.set_subtitle(&display_path(session.diary().root()));
                 *self.inner.session.borrow_mut() = Some(session);
                 self.set_unlocked(true);
                 self.refresh_editor();
@@ -402,9 +357,7 @@ impl DiaryWindow {
             self.inner.syncing.set(false);
             editor.placeholder.set_visible(body.is_empty());
             editor.title.set_title(&day_title(session.date()));
-            editor
-                .title
-                .set_subtitle(day_subtitle(session.date(), session.today()));
+            editor.title.set_subtitle(day_subtitle(session.date(), session.today()));
             editor.toolbar.set_reveal_top_bars(true);
         }
         self.refresh_navigation();
@@ -450,21 +403,11 @@ impl DiaryWindow {
             let Some(window) = weak.upgrade() else {
                 return glib::ControlFlow::Break;
             };
-            let result = window
-                .inner
-                .session
-                .borrow_mut()
-                .as_mut()
-                .map(Session::tick);
+            let result = window.inner.session.borrow_mut().as_mut().map(Session::tick);
             if let Some(result) = result {
                 window.report(result, "save");
             }
-            let dirty = window
-                .inner
-                .session
-                .borrow()
-                .as_ref()
-                .is_some_and(Session::is_dirty);
+            let dirty = window.inner.session.borrow().as_ref().is_some_and(Session::is_dirty);
             if dirty {
                 glib::ControlFlow::Continue
             } else {
@@ -491,9 +434,7 @@ impl DiaryWindow {
             Ok(None) => true,
             Ok(Some(Notice::ConflictKept(copy))) => {
                 let name = copy.file_name().unwrap_or_default().to_string_lossy();
-                self.message(format!(
-                    "This day was also changed on another device. That version was kept as {name}"
-                ));
+                self.message(format!("This day was also changed on another device. That version was kept as {name}"));
                 true
             }
             Err(e) if verb == "save" => {
@@ -513,12 +454,7 @@ impl DiaryWindow {
         if !self.save_now() {
             return;
         }
-        let result = self
-            .inner
-            .session
-            .borrow_mut()
-            .as_mut()
-            .map(|s| s.open(date));
+        let result = self.inner.session.borrow_mut().as_mut().map(|s| s.open(date));
         if let Some(result) = result {
             self.report(result, "open");
         }
@@ -527,12 +463,7 @@ impl DiaryWindow {
     }
 
     fn step(&self, forward: bool) {
-        let target = self
-            .inner
-            .session
-            .borrow()
-            .as_ref()
-            .and_then(|s| if forward { s.next() } else { s.previous() });
+        let target = self.inner.session.borrow().as_ref().and_then(|s| if forward { s.next() } else { s.previous() });
         if let Some(date) = target {
             self.open_day(date);
         }
@@ -543,12 +474,8 @@ impl DiaryWindow {
             return;
         }
         let picked = self.inner.editor.calendar.date();
-        let date = NaiveDate::from_ymd_opt(
-            picked.year(),
-            picked.month() as u32,
-            picked.day_of_month() as u32,
-        )
-        .expect("calendar date");
+        let date = NaiveDate::from_ymd_opt(picked.year(), picked.month() as u32, picked.day_of_month() as u32)
+            .expect("calendar date");
         self.inner.editor.calendar_button.popdown();
         self.open_day(date);
     }
@@ -565,12 +492,7 @@ impl DiaryWindow {
 
     fn run_search(&self) {
         let query = self.inner.search.entry.text();
-        let result = self
-            .inner
-            .session
-            .borrow_mut()
-            .as_mut()
-            .map(|s| s.search(&query));
+        let result = self.inner.session.borrow_mut().as_mut().map(|s| s.search(&query));
         match result {
             Some(Ok(hits)) => self.inner.search.show_hits(&hits, !query.trim().is_empty()),
             Some(Err(e)) => self.message(format!("Search failed: {e}")),
@@ -582,9 +504,7 @@ impl DiaryWindow {
 
     fn apply_font_size(&self) {
         let size = self.inner.config.borrow().font_size;
-        self.inner.font_css.load_from_string(&format!(
-            ".diary-text, .diary-placeholder {{ font-size: {size}pt; }}"
-        ));
+        self.inner.font_css.load_from_string(&format!(".diary-text, .diary-placeholder {{ font-size: {size}pt; }}"));
     }
 
     fn font_size_changed(&self) {
@@ -631,10 +551,12 @@ impl DiaryWindow {
             self.message(problem.message().to_owned());
             return;
         }
-        let result = self.inner.session.borrow().as_ref().map(|s| {
-            s.diary()
-                .change_password(&SecretString::from(new.to_string()), self.inner.ctx.kdf)
-        });
+        let result = self
+            .inner
+            .session
+            .borrow()
+            .as_ref()
+            .map(|s| s.diary().change_password(&SecretString::from(new.to_string()), self.inner.ctx.kdf));
         match result {
             Some(Ok(())) => {
                 prefs.new_password.set_text("");
@@ -695,29 +617,19 @@ impl DiaryWindow {
 
     fn connect_signals(&self) {
         let inner = &self.inner;
-        inner
-            .setup
-            .choose
-            .connect_clicked(self.on::<gtk::Button>(|w| w.ask_for_folder()));
+        inner.setup.choose.connect_clicked(self.on::<gtk::Button>(|w| w.ask_for_folder()));
 
         let page = &inner.password;
         for row in [&page.password, &page.confirm] {
             row.connect_changed(self.on::<adw::PasswordEntryRow>(|w| w.inner.password.validate()));
             row.connect_entry_activated(self.on::<adw::PasswordEntryRow>(|w| w.submit_password()));
         }
-        page.submit
-            .connect_clicked(self.on::<gtk::Button>(|w| w.submit_password()));
-        page.other_folder
-            .connect_clicked(self.on::<gtk::Button>(|w| w.show_page("setup")));
+        page.submit.connect_clicked(self.on::<gtk::Button>(|w| w.submit_password()));
+        page.other_folder.connect_clicked(self.on::<gtk::Button>(|w| w.show_page("setup")));
 
         let editor = &inner.editor;
-        editor
-            .text
-            .buffer()
-            .connect_changed(self.on::<gtk::TextBuffer>(|w| w.text_changed()));
-        editor
-            .calendar
-            .connect_day_selected(self.on::<gtk::Calendar>(|w| w.calendar_day_selected()));
+        editor.text.buffer().connect_changed(self.on::<gtk::TextBuffer>(|w| w.text_changed()));
+        editor.calendar.connect_day_selected(self.on::<gtk::Calendar>(|w| w.calendar_day_selected()));
         let month_changed = || self.on::<gtk::Calendar>(DiaryWindow::refresh_navigation);
         editor.calendar.connect_prev_month(month_changed());
         editor.calendar.connect_next_month(month_changed());
@@ -725,12 +637,8 @@ impl DiaryWindow {
         editor.calendar.connect_next_year(month_changed());
 
         let search = &inner.search;
-        search
-            .entry
-            .connect_search_changed(self.on::<gtk::SearchEntry>(|w| w.run_search()));
-        search
-            .entry
-            .connect_stop_search(self.on::<gtk::SearchEntry>(|w| w.show_page("editor")));
+        search.entry.connect_search_changed(self.on::<gtk::SearchEntry>(|w| w.run_search()));
+        search.entry.connect_stop_search(self.on::<gtk::SearchEntry>(|w| w.show_page("editor")));
         let weak = self.downgrade();
         search.results.connect_row_activated(move |_, row| {
             if let Some(w) = weak.upgrade()
@@ -741,32 +649,22 @@ impl DiaryWindow {
         });
 
         let prefs = &inner.prefs;
-        prefs
-            .font_size
-            .connect_value_notify(self.on::<adw::SpinRow>(|w| w.font_size_changed()));
-        prefs
-            .change_folder
-            .connect_clicked(self.on::<gtk::Button>(|w| w.change_folder()));
-        prefs
-            .change_password
-            .connect_clicked(self.on::<gtk::Button>(|w| w.change_password()));
+        prefs.font_size.connect_value_notify(self.on::<adw::SpinRow>(|w| w.font_size_changed()));
+        prefs.change_folder.connect_clicked(self.on::<gtk::Button>(|w| w.change_folder()));
+        prefs.change_password.connect_clicked(self.on::<gtk::Button>(|w| w.change_password()));
 
         let weak = self.downgrade();
-        inner
-            .window
-            .connect_close_request(move |_| match weak.upgrade() {
-                Some(w) if !w.save_now() => glib::Propagation::Stop,
-                _ => glib::Propagation::Proceed,
-            });
+        inner.window.connect_close_request(move |_| match weak.upgrade() {
+            Some(w) if !w.save_now() => glib::Propagation::Stop,
+            _ => glib::Propagation::Proceed,
+        });
     }
 }
 
 fn problem_text(error: &StoreError) -> String {
     match error {
         StoreError::Crypto(CryptoError::WrongPassword) => "Wrong password".into(),
-        StoreError::Crypto(CryptoError::BadKeyFile) => {
-            "The diary's key file (.diary/identity.age) is damaged".into()
-        }
+        StoreError::Crypto(CryptoError::BadKeyFile) => "The diary's key file (.diary/identity.age) is damaged".into(),
         StoreError::Io(e) => format!("Could not use this folder: {e}"),
         other => other.to_string(),
     }

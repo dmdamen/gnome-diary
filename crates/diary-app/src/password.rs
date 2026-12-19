@@ -41,18 +41,12 @@ mod tests {
 
     #[test]
     fn length_counts_characters_not_bytes() {
-        assert_eq!(
-            check_new("ééééééé", "ééééééé"),
-            Err(PasswordProblem::TooShort)
-        );
+        assert_eq!(check_new("ééééééé", "ééééééé"), Err(PasswordProblem::TooShort));
     }
 
     #[test]
     fn confirmation_must_match() {
-        assert_eq!(
-            check_new("long enough", "long enougH"),
-            Err(PasswordProblem::Mismatch)
-        );
+        assert_eq!(check_new("long enough", "long enougH"), Err(PasswordProblem::Mismatch));
         assert_eq!(check_new("long enough", "long enough"), Ok(()));
     }
 

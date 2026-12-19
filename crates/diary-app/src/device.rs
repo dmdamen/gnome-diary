@@ -10,11 +10,7 @@ pub fn device_name(file: &Path) -> String {
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
         .collect();
-    if name.is_empty() {
-        "device".into()
-    } else {
-        name
-    }
+    if name.is_empty() { "device".into() } else { name }
 }
 
 #[cfg(test)]

@@ -104,10 +104,8 @@ impl EditorPage {
                 .build(),
         );
 
-        let toolbar = adw::ToolbarView::builder()
-            .top_bar_style(adw::ToolbarStyle::Flat)
-            .extend_content_to_top_edge(true)
-            .build();
+        let toolbar =
+            adw::ToolbarView::builder().top_bar_style(adw::ToolbarStyle::Flat).extend_content_to_top_edge(true).build();
         toolbar.add_top_bar(&header);
         toolbar.set_content(Some(&overlay));
 
@@ -188,11 +186,7 @@ fn moved(last: &Cell<(f64, f64)>, x: f64, y: f64) -> bool {
 }
 
 fn icon_button(icon: &str, tooltip: &str, action: &str) -> gtk::Button {
-    gtk::Button::builder()
-        .icon_name(icon)
-        .tooltip_text(tooltip)
-        .action_name(action)
-        .build()
+    gtk::Button::builder().icon_name(icon).tooltip_text(tooltip).action_name(action).build()
 }
 
 /// Scrolls so the cursor stays at least one line away from the top and
@@ -203,10 +197,7 @@ fn keep_free_line_around_cursor(view: &gtk::TextView) {
         return;
     }
     let buffer = view.buffer();
-    let line = f64::from(
-        view.iter_location(&buffer.iter_at_mark(&buffer.get_insert()))
-            .height(),
-    );
+    let line = f64::from(view.iter_location(&buffer.iter_at_mark(&buffer.get_insert())).height());
     // GTK expresses the margin as a fraction of the visible height.
     let margin = (line / page).clamp(0.0, 0.45);
     view.scroll_to_mark(&buffer.get_insert(), margin, false, 0.0, 0.0);
