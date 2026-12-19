@@ -202,3 +202,20 @@ fn keep_free_line_around_cursor(view: &gtk::TextView) {
     let margin = (line / page).clamp(0.0, 0.45);
     view.scroll_to_mark(&buffer.get_insert(), margin, false, 0.0, 0.0);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pointer_counts_as_moved_beyond_two_pixels() {
+        let last = Cell::new((f64::NAN, f64::NAN));
+        assert!(moved(&last, 100.0, 100.0), "the first event always counts");
+        assert!(!moved(&last, 100.0, 100.0));
+        assert!(!moved(&last, 101.0, 100.0));
+        assert!(!moved(&last, 100.0, 101.0), "two pixels in total is still a jitter");
+        assert!(moved(&last, 100.0, 104.0));
+        assert!(moved(&last, 100.0, 101.0), "moving back counts too");
+        assert!(moved(&last, 104.0, 101.0), "sideways counts too");
+    }
+}

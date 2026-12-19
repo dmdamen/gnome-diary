@@ -70,6 +70,19 @@ fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
     }
 }
 
+/// Runs the main loop until `view` stops scrolling: its position holds for
+/// a quarter of a second while the main loop keeps running.
+fn wait_for_scrolling_to_stop(view: &gtk::TextView) {
+    let adj = view.vadjustment().unwrap();
+    let (mut last, mut since) = (adj.value(), Instant::now());
+    wait_until("scrolling to stop", || {
+        if adj.value() != last {
+            (last, since) = (adj.value(), Instant::now());
+        }
+        since.elapsed() >= Duration::from_millis(250)
+    });
+}
+
 fn settle() {
     let ctx = gtk::glib::MainContext::default();
     while ctx.iteration(false) {}
@@ -105,6 +118,18 @@ fn first_run_asks_for_a_folder() {
     let w = env.window();
     assert_eq!(w.visible_page(), "setup");
     assert!(w.setup_page().choose.is_sensitive());
+    assert!(w.setup_page().root.parent().is_some(), "the page shown in the window");
+    assert!(w.setup_page().root.content().is_some());
+    let before = gtk::Window::list_toplevels().len();
+    w.setup_page().choose.emit_clicked();
+    wait_until("folder dialog", || gtk::Window::list_toplevels().len() > before);
+    for win in gtk::Window::list_toplevels() {
+        let win = win.downcast::<gtk::Window>().unwrap();
+        if &win != w.window().upcast_ref::<gtk::Window>() {
+            win.close();
+        }
+    }
+    settle();
 }
 
 fn empty_folder_asks_for_a_new_password() {
@@ -124,9 +149,13 @@ fn new_password_must_be_long_enough_and_match() {
     let w = env.window();
     w.folder_chosen(&env.diary_dir());
     let page = w.password_page();
+    assert!(page.password.is_sensitive() && page.confirm.is_sensitive());
     page.password.set_text("short");
     assert!(!page.submit.is_sensitive());
     assert_eq!(page.problem.label(), "Use at least 8 characters");
+    page.password.set_text("");
+    assert!(!page.problem.is_visible(), "no complaint before typing");
+    page.password.set_text("short");
     page.password.set_text("long enough");
     page.confirm.set_text("long enougH");
     assert!(!page.submit.is_sensitive());
@@ -206,7 +235,9 @@ fn wrong_password_is_refused() {
     page.password.set_text("not it at all");
     page.submit.emit_clicked();
     assert!(!page.submit.is_sensitive(), "busy while unlocking");
+    assert!(!page.password.is_sensitive() && !page.confirm.is_sensitive());
     wait_until("error", || page.problem.is_visible());
+    assert!(page.password.is_sensitive() && page.confirm.is_sensitive());
     assert_eq!(page.problem.label(), "Wrong password");
     assert_eq!(w.visible_page(), "password");
 }
@@ -309,6 +340,39 @@ fn a_free_line_stays_below_the_cursor() {
         let (free, line) = free_below();
         line > 0 && free >= line
     });
+    wait_for_scrolling_to_stop(&view);
+    let (free, line) = free_below();
+    assert!(free >= line && free < 3 * line, "{free} px below the cursor, lines are {line} px");
+}
+
+fn a_free_line_stays_above_the_cursor_too() {
+    let env = Env::new();
+    env.existing_diary(&[]);
+    let w = env.window();
+    unlock(&env, &w);
+    let view = w.editor_page().text.clone();
+    wait_until("layout", || view.height() > 0);
+    let buffer = view.buffer();
+    buffer.set_text(&"a line of text\n".repeat(80));
+    buffer.place_cursor(&buffer.end_iter());
+    view.scroll_mark_onscreen(&buffer.get_insert());
+    wait_until("scrolled down", || view.vadjustment().is_some_and(|a| a.value() > 0.0));
+    wait_for_scrolling_to_stop(&view);
+    settle();
+    // Jump up into text that is off screen and type: the cursor comes into
+    // view with one free line above it, not halfway down the page.
+    buffer.place_cursor(&buffer.iter_at_line(20).unwrap());
+    view.emit_insert_at_cursor("x");
+    view.scroll_mark_onscreen(&buffer.get_insert());
+    let free_above = || {
+        let cursor = view.iter_location(&buffer.iter_at_mark(&buffer.get_insert()));
+        let (_, top) = view.buffer_to_window_coords(gtk::TextWindowType::Widget, 0, cursor.y());
+        (top, cursor.height())
+    };
+    wait_until("cursor shown", || free_above().0 < view.height());
+    wait_for_scrolling_to_stop(&view);
+    let (free, line) = free_above();
+    assert!(line > 0 && free >= line && free < 3 * line, "{free} px above the cursor, lines are {line} px");
 }
 
 fn closing_the_window_saves() {
@@ -361,6 +425,7 @@ fn calendar_marks_entries_and_opens_days() {
     let cal = w.editor_page().calendar.clone();
     assert!(cal.day_is_marked(3));
     assert!(!cal.day_is_marked(4));
+    assert!(!cal.day_is_marked(20), "October's entry is not marked in November");
     // Going to October marks October's days.
     cal.select_day(&gtk::glib::DateTime::from_local(2026, 10, 1, 0, 0, 0.0).unwrap());
     cal.emit_by_name::<()>("prev-month", &[]);
@@ -377,7 +442,7 @@ fn calendar_marks_entries_and_opens_days() {
 
 fn search_finds_and_opens_days() {
     let env = Env::new();
-    env.existing_diary(&[("2026-10-01", "Swam in the lake"), ("2026-10-02", "Rain")]);
+    env.existing_diary(&[("2026-10-01", "Swam in the lake & <relaxed>"), ("2026-10-02", "Rain")]);
     let w = env.window();
     unlock(&env, &w);
     act(&w, "search");
@@ -387,16 +452,20 @@ fn search_finds_and_opens_days() {
     search.entry.emit_by_name::<()>("search-changed", &[]);
     assert_eq!(search.result_count(), 1);
     assert!(!search.empty.is_visible());
+    assert!(search.results.is_visible());
+    let row = search.results.row_at_index(0).unwrap().downcast::<adw::ActionRow>().unwrap();
+    assert_eq!(row.subtitle().unwrap(), "Swam in the lake &amp; &lt;relaxed&gt;");
     search.entry.set_text("nothing like this");
     search.entry.emit_by_name::<()>("search-changed", &[]);
     assert_eq!(search.result_count(), 0);
     assert!(search.empty.is_visible());
+    assert!(!search.results.is_visible());
     search.entry.set_text("lake");
     search.entry.emit_by_name::<()>("search-changed", &[]);
     let row = search.results.row_at_index(0).unwrap();
     search.results.emit_by_name::<()>("row-activated", &[&row]);
     assert_eq!(w.visible_page(), "editor");
-    assert_eq!(text(&w), "Swam in the lake");
+    assert_eq!(text(&w), "Swam in the lake & <relaxed>");
 }
 
 fn search_can_be_left_with_escape_action() {
@@ -517,7 +586,13 @@ fn preferences_dialog_and_about_open() {
     let w = env.window();
     unlock(&env, &w);
     act(&w, "preferences");
+    settle();
+    w.window().visible_dialog().unwrap().close();
+    settle();
     act(&w, "about");
+    let about = w.window().visible_dialog().and_then(|d| d.downcast::<adw::AboutDialog>().ok()).expect("about dialog");
+    assert_eq!(about.license_type(), gtk::License::Gpl20Only);
+    about.close();
     // Opening the popover needs a real input event (headless Weston refuses
     // popup grabs without one), so only check the shortcut is live.
     assert!(w.window().lookup_action("calendar").unwrap().is_enabled());
@@ -605,6 +680,7 @@ fn main() {
         ("header_hides_while_typing", header_hides_while_typing),
         ("view_follows_the_cursor_while_typing", view_follows_the_cursor_while_typing),
         ("a_free_line_stays_below_the_cursor", a_free_line_stays_below_the_cursor),
+        ("a_free_line_stays_above_the_cursor_too", a_free_line_stays_above_the_cursor_too),
         ("closing_the_window_saves", closing_the_window_saves),
         ("previous_and_next_move_between_entries", previous_and_next_move_between_entries),
         ("yesterday_is_named", yesterday_is_named),

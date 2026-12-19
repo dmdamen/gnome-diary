@@ -37,6 +37,8 @@ mod tests {
     fn short_passwords_are_refused() {
         assert_eq!(check_new("short", "short"), Err(PasswordProblem::TooShort));
         assert_eq!(check_new("", ""), Err(PasswordProblem::TooShort));
+        assert_eq!(check_new("1234567", ""), Err(PasswordProblem::TooShort));
+        assert_eq!(check_new("12345678", ""), Ok(()));
     }
 
     #[test]

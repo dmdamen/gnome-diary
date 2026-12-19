@@ -339,6 +339,13 @@ mod tests {
     }
 
     #[test]
+    fn next_skips_days_after_today() {
+        // A day dated in the future (another device's clock) is not "next" from today.
+        let f = fixture_with(&[("2026-11-20", "from the future")]);
+        assert_eq!(f.session.next(), None);
+    }
+
+    #[test]
     fn today_follows_the_clock() {
         let f = fixture();
         f.clock.set("2026-11-11T00:00:01+01:00");

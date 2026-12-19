@@ -403,6 +403,11 @@ mod tests {
         fs::write(dir.path().join("2026/11/2026-13-45.md.age"), "x").unwrap();
         fs::create_dir_all(dir.path().join("Photos")).unwrap();
         fs::write(dir.path().join("2026/stray-file"), "x").unwrap();
+        // Only all-digit folders are years and months; digit-named files are not folders.
+        fs::create_dir_all(dir.path().join("Photos/11")).unwrap();
+        fs::write(dir.path().join("Photos/11/2026-11-05.md.age"), "x").unwrap();
+        fs::write(dir.path().join("2026/12"), "x").unwrap();
+        fs::write(dir.path().join("1999"), "x").unwrap();
         assert_eq!(diary.dates().unwrap(), [d("2025-12-31"), d("2026-01-05"), d("2026-11-10")]);
     }
 
@@ -432,6 +437,23 @@ mod tests {
         diary.remove(day).unwrap();
         assert!(diary.dates().unwrap().is_empty());
         diary.remove(day).unwrap();
+    }
+
+    #[test]
+    fn remove_reports_other_errors() {
+        let (_dir, diary) = new_diary();
+        let day = d("2026-11-10");
+        fs::create_dir_all(diary.path_for(day)).unwrap();
+        assert!(matches!(diary.remove(day), Err(StoreError::Io(_))));
+    }
+
+    #[test]
+    fn version_of_reports_errors_other_than_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a-file");
+        fs::write(&file, "x").unwrap();
+        assert!(version_of(&dir.path().join("missing")).unwrap().is_none());
+        assert!(version_of(&file.join("below-a-file")).is_err());
     }
 
     #[test]

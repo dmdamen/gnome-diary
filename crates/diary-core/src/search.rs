@@ -126,6 +126,16 @@ mod tests {
     }
 
     #[test]
+    fn snippet_centres_the_match_and_marks_cut_ends() {
+        let middle = format!("{}needle{}", "a".repeat(100), "b".repeat(100));
+        assert_eq!(snippet(&middle, "needle", 30).unwrap(), format!("…{}needle{}…", "a".repeat(12), "b".repeat(12)));
+        let start = format!("needle{}", "b".repeat(100));
+        assert_eq!(snippet(&start, "needle", 30).unwrap(), format!("needle{}…", "b".repeat(24)));
+        let end = format!("{}needle", "a".repeat(100));
+        assert_eq!(snippet(&end, "needle", 30).unwrap(), format!("…{}needle", "a".repeat(24)));
+    }
+
+    #[test]
     fn long_lines_are_shortened_around_the_match() {
         let line = format!("{}needle{}", "a".repeat(100), "b".repeat(100));
         let s = snippet(&line, "needle", 30).unwrap();

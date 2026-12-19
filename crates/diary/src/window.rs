@@ -542,11 +542,8 @@ impl DiaryWindow {
         let prefs = &self.inner.prefs;
         let new = prefs.new_password.text();
         let confirm = prefs.confirm_password.text();
-        let problem = match password::check_new(&new, &confirm) {
-            Err(problem) => Some(problem),
-            Ok(()) if confirm.is_empty() => Some(password::PasswordProblem::Mismatch),
-            Ok(()) => None,
-        };
+        // check_new only passes when confirm equals a long-enough password.
+        let problem = password::check_new(&new, &confirm).err();
         if let Some(problem) = problem {
             self.message(problem.message().to_owned());
             return;
@@ -574,7 +571,7 @@ impl DiaryWindow {
             .application_icon(APP_ID)
             .version(env!("CARGO_PKG_VERSION"))
             .comments("A distraction-free diary, encrypted and kept in plain files you can sync.")
-            .license_type(gtk::License::Gpl30)
+            .license_type(gtk::License::Gpl20Only)
             .build()
             .present(Some(&self.inner.window));
     }
